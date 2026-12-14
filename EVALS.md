@@ -6,12 +6,14 @@
 | Task | Suite | Cases | Passed | Accuracy | Avg Latency | Total Cost |
 |---|---|---|---|---|---|---|
 | Task 1: Knowledge Brain | `evals/run_evals.py` (`gemini-2.5-flash`) | 22 | 22 | 100.0% | 1,097.1 ms | $0.001675 |
-| Task 1: Knowledge Brain | `evals/run_evals.py` (`mock` baseline) | 22 | 18 | 81.8% | 5.5 ms | $0.00 |
+| Task 1: Knowledge Brain | `evals/run_evals.py` (`mock` baseline) | 22 | 18 | 81.8% | 11.8 ms | $0.00 |
 | Task 1: Knowledge Brain | `evals/run_evals.py` (`ollama/llama3.2:1b`) | 22 | 10 | 45.5% | 7,629.1 ms | $0.00 |
 | Task 1: Knowledge Brain | `evals/run_evals.py` (`claude-sonnet-4`) | 22 | — | — | — | Blocked (400 low credit balance) |
-| Task 1: Unit & Freshness | `pytest` (`test_knowledge_brain.py`) | 4 | 4 | 100% | <200 ms | $0.00 |
-| Task 2: Inbox Agent | `tsx --test` (`inboxAgent.test.ts`) | 3 suites (54 emails) | 3 | 100% | ~40 ms | $0.00 |
-| Task 3: Meeting to SOW | `pytest` (`test_meeting_to_sow.py`) | 2 (3 transcripts) | 2 | 100% | ~12 s* | $0.00 |
+| Task 2: Inbox Agent | `evals/run_evals.py` (20-case classifier) | 20 | 19 | 95.0% | 0.04 ms | $0.00 |
+| Task 3: Meeting to SOW | `evals/run_evals.py` (20-case extractor) | 20 | 20 | 100.0% | 0.09 ms | $0.00 |
+| Unit & Integration Suites | `pytest` (T1+T3) + `tsx --test` (T2) | 9 suites | 9 | 100% | — | $0.00 |
+
+> Full per-case CSV log is saved in `evals/results.csv` (62 cases across Tasks 1, 2, and 3). Notably, Task 2's `IN-20` (*"Update on refund ticket"*) triggered a conservative `refund` classification instead of `follow_up`—a safe failure mode because `refund`, `complaint`, `new_project`, and `quote` are hard-blocked from auto-sending even after 20 unchanged approvals.
 
 *\*Task 3 test latency includes HTTP timeout fallback when Task 1 (`:8001`) is offline during isolated unit tests.*
 

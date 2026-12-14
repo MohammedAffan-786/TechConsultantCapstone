@@ -5,7 +5,7 @@
     "cases": 22,
     "passed": 18,
     "accuracy_pct": 81.8,
-    "avg_latency_ms": 5.5,
+    "avg_latency_ms": 11.8,
     "total_cost_usd": 0.0
   },
   {
@@ -30,5 +30,23 @@
     "accuracy_pct": 100.0,
     "avg_latency_ms": 1097.1,
     "total_cost_usd": 0.001675
+  },
+  {
+    "task": "Task 2 (Inbox Agent)",
+    "provider": "ts-classifier-v1",
+    "cases": 20,
+    "passed": 19,
+    "accuracy_pct": 95.0,
+    "avg_latency_ms": 0.04,
+    "total_cost_usd": 0.0
+  },
+  {
+    "task": "Task 3 (Meeting to SOW)",
+    "provider": "sow-extractor-v1",
+    "cases": 20,
+    "passed": 20,
+    "accuracy_pct": 100.0,
+    "avg_latency_ms": 0.09,
+    "total_cost_usd": 0.0
   }
 ]

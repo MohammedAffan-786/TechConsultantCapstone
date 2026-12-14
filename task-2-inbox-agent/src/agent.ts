@@ -235,9 +235,13 @@ export async function draftReplyForEmail(
     aiDraft = buildMockDraft(input, category, kb.answer, kb.grounded, learnings);
   }
 
-  // Auto-send ONLY if 20 unchanged in a row AND grounded with high confidence
+  // Auto-send ONLY for low-risk categories after 20 unchanged in a row AND grounded with high confidence
+  const HIGH_RISK_CATEGORIES: EmailCategory[] = ["refund", "complaint", "new_project", "quote"];
   const canAutoSend =
-    autonomyState.autoSendEnabled && kb.grounded && kb.confidence >= 0.55;
+    !HIGH_RISK_CATEGORIES.includes(category) &&
+    autonomyState.autoSendEnabled &&
+    kb.grounded &&
+    kb.confidence >= 0.55;
 
   const record: EmailRecord = {
     id: input.id ?? `email-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
