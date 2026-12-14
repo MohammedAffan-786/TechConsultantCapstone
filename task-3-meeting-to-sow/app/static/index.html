@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task 3 — Meeting to Scope of Work</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --muted:#94a3b8; --text:#f8fafc; --accent:#34d399; --warn:#f59e0b; --border:#334155; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
+    header { padding:16px 24px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
+    .grid { display:grid; grid-template-columns:1fr 1.35fr; gap:16px; padding:20px 24px; max-width:1400px; margin:0 auto; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:16px; }
+    h2 { margin:0 0 12px; font-size:1rem; color:var(--accent); }
+    input, textarea, select { width:100%; padding:10px; border-radius:8px; border:1px solid var(--border); background:#0f172a; color:var(--text); font-family:inherit; margin-top:6px; }
+    button { margin-top:10px; padding:9px 14px; border-radius:8px; border:none; background:var(--accent); color:#0f172a; font-weight:600; cursor:pointer; }
+    button.secondary { background:#334155; color:var(--text); }
+    .row { display:flex; gap:8px; flex-wrap:wrap; }
+    pre { background:#0f172a; padding:12px; border-radius:8px; border:1px solid var(--border); white-space:pre-wrap; line-height:1.45; font-family:inherit; }
+    .pill { display:inline-block; padding:3px 9px; border-radius:999px; font-size:0.75rem; background:#064e3b; color:#a7f3d0; }
+    .pill.warn { background:#78350f; color:#fde68a; }
+    @media (max-width:950px) { .grid { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong>Meeting to Scope of Work (Task 3)</strong>
+      <div id="statusBar" style="font-size:0.82rem;color:var(--muted);">Loading...</div>
+    </div>
+    <a href="http://localhost:8000" style="color:#6ee7b7;font-size:0.85rem;">← Unified Hub</a>
+  </header>
+
+  <main class="grid">
+    <section>
+      <div class="card">
+        <h2>Load Sample Role-Play Transcript or Paste Your Own</h2>
+        <select id="sampleSelect" onchange="applySample()"></select>
+        <input id="clientName" placeholder="Client Name" />
+        <input id="projectTitle" placeholder="Project Title" />
+        <select id="parentSelect"><option value="">New Project (Initial Meeting)</option></select>
+        <textarea id="transcript" rows="9" placeholder="Paste meeting transcript here..."></textarea>
+        <button onclick="generateSOW()">Run 4-Agent SOW Pipeline</button>
+      </div>
+
+      <div class="card">
+        <h2>Saved Scopes &amp; Proposals</h2>
+        <div id="projectList"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Generated Scope, Estimates &amp; Human Approval Gate</h2>
+      <div id="outputArea" style="color:var(--muted);">Run the pipeline or select a project to inspect the SOW, Knowledge Brain savings, and Change Order Diff.</div>
+    </section>
+  </main>
+
+  <script>
+    let samples = [];
+    let projects = [];
+
+    async function init() {
+      const h = await fetch('/health').then(r => r.json());
+      document.getElementById('statusBar').textContent =
+        `Projects: ${h.projects_count} | Pending Approval: ${h.pending_approval} | Mode: ${h.llm_mode}`;
+
+      const s = await fetch('/api/samples').then(r => r.json());
+      samples = s.samples;
+      document.getElementById('sampleSelect').innerHTML =
+        '<option value="">-- Choose a sample meeting --</option>' +
+        samples.map(x => `<option value="${x.id}">${x.title}</option>`).join('');
+
+      await loadProjects();
+    }
+
+    async function loadProjects() {
+      const p = await fetch('/api/projects').then(r => r.json());
+      projects = p.projects;
+      document.getElementById('parentSelect').innerHTML =
+        '<option value="">New Project (Initial Meeting)</option>' +
+        projects.map(x => `<option value="${x.id}">Follow-Up to: ${x.project_title} (${x.id})</option>`).join('');
+
+      document.getElementById('projectList').innerHTML = projects.map(x => `
+        <div style="padding:10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;cursor:pointer;background:#0f172a;" onclick="renderProject('${x.id}')">
+          <span class="pill ${x.status === 'pending_approval' ? 'warn' : ''}">${x.status}</span>
+          <strong style="margin-left:6px;">${x.project_title}</strong>
+          <div style="font-size:0.78rem;color:var(--muted);">${x.total_hours}h | $${x.total_cost_usd} | Saved $${x.estimated_savings_usd}</div>
+        </div>
+      `).join('') || '<div style="color:var(--muted);font-size:0.85rem;">No SOWs generated yet.</div>';
+    }
+
+    function applySample() {
+      const id = document.getElementById('sampleSelect').value;
+      const s = samples.find(x => x.id === id);
+      if (!s) return;
+      document.getElementById('clientName').value = s.client_name;
+      document.getElementById('projectTitle').value = s.project_title;
+      document.getElementById('transcript').value = s.transcript;
+    }
+
+    async function generateSOW() {
+      const payload = {
+        client_name: document.getElementById('clientName').value.trim(),
+        project_title: document.getElementById('projectTitle').value.trim(),
+        transcript: document.getElementById('transcript').value.trim(),
+        parent_project_id: document.getElementById('parentSelect').value || null,
+      };
+      if (!payload.client_name || !payload.project_title || payload.transcript.length < 20) return;
+      document.getElementById('outputArea').textContent = 'Running 4-agent pipeline & checking Task 1 Knowledge Brain...';
+      const proj = await fetch('/api/generate', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      }).then(r => r.json());
+      await init();
+      renderProject(proj.id);
+    }
+
+    function renderProject(id) {
+      const p = projects.find(x => x.id === id);
+      if (!p) return;
+      document.getElementById('outputArea').innerHTML = `
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <span class="pill ${p.status === 'pending_approval' ? 'warn' : ''}">${p.status.toUpperCase()}</span>
+          <div>
+            ${p.status === 'pending_approval' ? `<button onclick="approve('${p.id}', true)">Approve for Client</button> <button class="secondary" onclick="approve('${p.id}', false)">Reject</button>` : `Approved by ${p.approved_by || 'Consultant'}`}
+          </div>
+        </div>
+        <pre>${p.proposal_markdown}</pre>
+      `;
+    }
+
+    async function approve(id, approved) {
+      await fetch(`/api/projects/${id}/approve`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ approved, reviewer_name: 'Senior Consultant' })
+      });
+      await init();
+      renderProject(id);
+    }
+
+    init();
+  </script>
+</body>
+</html>

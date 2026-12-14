@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Tech Consultant — Unified Hub</title>
+  <style>
+    :root { --bg:#0b1120; --card:#1e293b; --muted:#94a3b8; --text:#f8fafc; --border:#334155; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); padding:32px 24px; }
+    .wrap { max-width:1100px; margin:0 auto; }
+    h1 { margin:0 0 6px; font-size:1.6rem; }
+    p.sub { color:var(--muted); margin:0 0 28px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:18px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; display:flex; flex-direction:column; justify-content:space-between; }
+    .tag { display:inline-block; font-size:0.75rem; padding:3px 10px; border-radius:999px; background:#0f172a; border:1px solid var(--border); margin-bottom:10px; }
+    .status { font-size:0.85rem; color:var(--muted); margin:12px 0; min-height:38px; }
+    a.btn { display:inline-block; text-align:center; padding:10px 16px; border-radius:8px; text-decoration:none; font-weight:600; background:#38bdf8; color:#0f172a; }
+    a.btn.t2 { background:#a78bfa; }
+    a.btn.t3 { background:#34d399; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>AI Tech Consultant — Unified Hub</h1>
+    <p class="sub">One system: Knowledge Brain (Python) → Inbox Agent (TypeScript) &amp; Meeting-to-SOW (Python).</p>
+
+    <div class="grid">
+      <div class="card">
+        <div>
+          <span class="tag">Task 1 · Python · Port 8001</span>
+          <h2>The Knowledge Brain</h2>
+          <p style="font-size:0.9rem;color:var(--muted);">Polite help center crawler, screenshot vision understanding, daily freshness diff, and expert escalation memory.</p>
+          <div class="status" id="s1">Checking...</div>
+        </div>
+        <a class="btn" href="http://localhost:8001" target="_blank">Open Knowledge Brain →</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <span class="tag">Task 2 · TypeScript · Port 8002</span>
+          <h2>The Inbox Agent</h2>
+          <p style="font-size:0.9rem;color:var(--muted);">Reads customer emails, queries Task 1 API, drafts replies, learns from every human edit, and unlocks auto-send at 20 unchanged.</p>
+          <div class="status" id="s2">Checking...</div>
+        </div>
+        <a class="btn t2" href="http://localhost:8002" target="_blank">Open Inbox Agent →</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <span class="tag">Task 3 · Python · Port 8003</span>
+          <h2>Meeting to Scope of Work</h2>
+          <p style="font-size:0.9rem;color:var(--muted);">4-agent team turning transcripts into SOWs, hour estimates, Knowledge Brain setting savings, and follow-up change orders.</p>
+          <div class="status" id="s3">Checking...</div>
+        </div>
+        <a class="btn t3" href="http://localhost:8003" target="_blank">Open Meeting to SOW →</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function check(url, elId, fmt) {
+      try {
+        const d = await fetch(url).then(r => r.json());
+        document.getElementById(elId).textContent = 'ONLINE · ' + fmt(d);
+      } catch {
+        document.getElementById(elId).textContent = 'OFFLINE (start via python run.py)';
+      }
+    }
+    check('http://localhost:8001/health', 's1', d => `Articles: ${d.active_articles} | Mode: ${d.llm_mode}`);
+    check('http://localhost:8002/health', 's2', d => `Emails: ${d.total_emails} | Auto-Send: ${d.auto_send_categories.length}`);
+    check('http://localhost:8003/health', 's3', d => `Projects: ${d.projects_count} | Pending: ${d.pending_approval}`);
+  </script>
+</body>
+</html>

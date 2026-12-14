@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task 2 — Inbox Agent</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --muted:#94a3b8; --text:#f8fafc; --accent:#a78bfa; --ok:#22c55e; --warn:#f59e0b; --border:#334155; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
+    header { padding:16px 24px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
+    .grid { display:grid; grid-template-columns:1fr 1.25fr 0.9fr; gap:16px; padding:20px 24px; max-width:1440px; margin:0 auto; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; }
+    h2 { margin:0 0 12px; font-size:1rem; color:var(--accent); }
+    .email-item { padding:10px; border:1px solid var(--border); border-radius:8px; margin-bottom:8px; cursor:pointer; background:#0f172a; }
+    .email-item.active { border-color:var(--accent); }
+    .pill { display:inline-block; font-size:0.7rem; padding:2px 8px; border-radius:999px; background:#312e81; color:#c7d2fe; margin-right:6px; }
+    .pill.ok { background:#14532d; color:#bbf7d0; }
+    textarea, input, select { width:100%; padding:9px; border-radius:8px; border:1px solid var(--border); background:#0f172a; color:var(--text); font-family:inherit; margin-top:6px; }
+    button { margin-top:8px; padding:8px 12px; border-radius:8px; border:none; background:var(--accent); color:#0f172a; font-weight:600; cursor:pointer; }
+    button.secondary { background:#334155; color:var(--text); }
+    button.danger { background:#ef4444; color:#fff; }
+    .row { display:flex; gap:8px; flex-wrap:wrap; }
+    @media (max-width:1050px) { .grid { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong>Inbox Agent (Task 2 — TypeScript)</strong>
+      <div id="statusBar" style="font-size:0.82rem;color:var(--muted);">Loading...</div>
+    </div>
+    <a href="http://localhost:8000" style="color:#c4b5fd;font-size:0.85rem;">← Unified Hub</a>
+  </header>
+
+  <main class="grid">
+    <section class="card">
+      <h2>Customer Inbox (54+ Emails)</h2>
+      <select id="catFilter" onchange="loadInbox()">
+        <option value="">All Categories</option>
+        <option value="how_to">how_to</option>
+        <option value="new_project">new_project</option>
+        <option value="refund">refund</option>
+        <option value="complaint">complaint</option>
+        <option value="quote">quote</option>
+        <option value="follow_up">follow_up</option>
+      </select>
+      <div id="emailList" style="max-height:640px;overflow:auto;margin-top:10px;"></div>
+    </section>
+
+    <section class="card">
+      <h2>Draft &amp; Human Review</h2>
+      <div id="detailArea" style="color:var(--muted);font-size:0.9rem;">Select an email on the left to draft or review.</div>
+
+      <hr style="border-color:var(--border);margin:16px 0;" />
+      <h2>Simulate New Incoming Email</h2>
+      <input id="newFrom" placeholder="client@example.com" />
+      <input id="newSubject" placeholder="Subject" />
+      <textarea id="newBody" rows="3" placeholder="Customer email body..."></textarea>
+      <button onclick="sendNewEmail()">Receive &amp; Draft with Knowledge Brain</button>
+    </section>
+
+    <section class="card">
+      <h2>Autonomy Gate (20-in-a-Row Rule)</h2>
+      <div id="autonomyBox"></div>
+      <h2 style="margin-top:18px;">Recent Learned Rules</h2>
+      <div id="learningsBox" style="font-size:0.82rem;color:var(--muted);"></div>
+    </section>
+  </main>
+
+  <script>
+    let selectedId = null;
+    let emailsCache = [];
+
+    async function loadInbox() {
+      const cat = document.getElementById('catFilter').value;
+      const url = cat ? `/api/emails?category=${cat}` : '/api/emails';
+      const data = await fetch(url).then(r => r.json());
+      emailsCache = data.emails;
+      const list = document.getElementById('emailList');
+      list.innerHTML = emailsCache.map(e => `
+        <div class="email-item ${e.id === selectedId ? 'active' : ''}" onclick="selectEmail('${e.id}')">
+          <div><span class="pill">${e.category}</span><span class="pill ${e.status === 'auto_sent' || e.status === 'sent' ? 'ok' : ''}">${e.status}</span></div>
+          <div style="font-weight:600;margin-top:4px;font-size:0.88rem;">${e.subject}</div>
+          <div style="font-size:0.78rem;color:var(--muted);">${e.from}</div>
+        </div>
+      `).join('');
+
+      const h = await fetch('/health').then(r => r.json());
+      document.getElementById('statusBar').textContent =
+        `Emails: ${h.total_emails} | Mode: ${h.llm_mode} | Learnings: ${h.learnings_count} | Auto-Send: ${h.auto_send_categories.join(', ') || 'none yet'}`;
+
+      const auto = await fetch('/api/autonomy').then(r => r.json());
+      document.getElementById('autonomyBox').innerHTML = Object.values(auto.autonomy).map(a => `
+        <div style="padding:8px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;background:#0f172a;">
+          <div style="display:flex;justify-content:space-between;">
+            <strong>${a.category}</strong>
+            <span class="pill ${a.autoSendEnabled ? 'ok' : ''}">${a.autoSendEnabled ? 'AUTO-SEND ON' : `${a.unchangedStreak}/20`}</span>
+          </div>
+          <div style="font-size:0.75rem;color:var(--muted);">v${a.promptVersion} | Sent: ${a.totalSent} | Edited: ${a.totalEdited}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('learningsBox').innerHTML = auto.learnings.slice(0, 6).map(l =>
+        `<div style="margin-bottom:8px;padding:8px;background:#0f172a;border-radius:6px;"><strong>[${l.category} v${l.promptVersion}]</strong> ${l.lesson}</div>`
+      ).join('') || 'No edits recorded yet.';
+    }
+
+    function selectEmail(id) {
+      selectedId = id;
+      const e = emailsCache.find(x => x.id === id);
+      if (!e) return;
+      const area = document.getElementById('detailArea');
+      area.innerHTML = `
+        <div><strong>From:</strong> ${e.from}</div>
+        <div><strong>Subject:</strong> ${e.subject}</div>
+        <div style="margin:8px 0;padding:10px;background:#0f172a;border-radius:8px;">${e.body}</div>
+        <div class="row">
+          <button onclick="generateDraft('${e.id}')">Generate / Refresh AI Draft</button>
+        </div>
+        <label style="display:block;margin-top:12px;font-size:0.82rem;">AI Draft (confidence: ${e.confidence}, prompt v${e.promptVersion}):</label>
+        <textarea id="draftBox" rows="8">${e.finalReply || e.aiDraft || ''}</textarea>
+        <div class="row">
+          <button onclick="decide('${e.id}', 'send_unchanged')">Approve &amp; Send Unchanged</button>
+          <button class="secondary" onclick="decide('${e.id}', 'edit')">Edit &amp; Send (Teach Agent)</button>
+          <button class="danger" onclick="flagEmail('${e.id}')">Flag Quality Drop</button>
+        </div>
+      `;
+      loadInbox();
+    }
+
+    async function generateDraft(id) {
+      const updated = await fetch(`/api/emails/${id}/draft`, { method: 'POST' }).then(r => r.json());
+      await loadInbox();
+      selectEmail(updated.id);
+    }
+
+    async function decide(id, action) {
+      const finalReply = document.getElementById('draftBox').value;
+      await fetch(`/api/emails/${id}/decide`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ action, finalReply })
+      });
+      await loadInbox();
+      selectEmail(id);
+    }
+
+    async function flagEmail(id) {
+      await fetch(`/api/emails/${id}/flag`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ reason: 'Human reviewer flagged quality drop' })
+      });
+      await loadInbox();
+      selectEmail(id);
+    }
+
+    async function sendNewEmail() {
+      const from = document.getElementById('newFrom').value.trim();
+      const subject = document.getElementById('newSubject').value.trim();
+      const body = document.getElementById('newBody').value.trim();
+      if (!from || !subject || !body) return;
+      const created = await fetch('/api/emails', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ from, subject, body })
+      }).then(r => r.json());
+      selectedId = created.id;
+      await loadInbox();
+      selectEmail(created.id);
+    }
+
+    loadInbox();
+  </script>
+</body>
+</html>
